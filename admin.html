@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Rifa Premium</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root {
+    --bg: #0c0f14; --surface: #151a22; --surface-2: #1c232e; --border: #262f3d;
+    --text: #f2f4f8; --muted: #9aa6b5; --gold: #f5b83d; --gold-2: #ffd97a;
+    --green: #22c55e; --orange: #f59e0b; --red: #ef4444; --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text); padding-bottom: 40px; overflow-x: hidden;
+  }
+  button { touch-action: manipulation; font-family: inherit; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 28px 0 18px; text-align: center; border-bottom: 1px solid var(--border); }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--gold);
+    border: 1px solid rgba(245,184,61,.45); padding: 5px 12px; border-radius: 999px; margin-bottom: 12px;
+  }
+  h1 { font-size: 28px; font-weight: 800; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.55; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 20px 0 6px; }
+  @media (min-width: 560px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 10px; text-align: center; }
+  .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .stat .value { font-size: clamp(18px, 6vw, 22px); font-weight: 800; margin-top: 3px; }
+  .stat .extra { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.pago .value { color: var(--green); }
+  .stat.reservado .value { color: var(--orange); }
+  .stat.arrecadado .value { color: var(--gold-2); }
+
+  .caixa {
+    margin: 18px 0; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px;
+  }
+  .caixa h2 { font-size: 16px; margin-bottom: 6px; }
+  .caixa p { color: var(--muted); font-size: 13px; line-height: 1.55; margin-bottom: 12px; }
+  .linha { display: flex; gap: 8px; flex-wrap: wrap; }
+  .linha input {
+    flex: 1 1 180px; min-width: 0; background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 11px 14px; font-size: 16px; outline: none;
+  }
+  .linha input:focus { border-color: var(--gold); }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 10px; padding: 11px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-gold { background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: #231a02; border: none; }
+  .btn-verde { background: rgba(34,197,94,.16); color: var(--green); border-color: rgba(34,197,94,.5); }
+  .btn-vermelho { background: rgba(239,68,68,.12); color: var(--red); border-color: rgba(239,68,68,.45); }
+  .ok { color: var(--green); font-size: 13px; font-weight: 700; margin-top: 10px; display: none; }
+
+  .compradores { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 24px; }
+  .comprador {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .comprador .topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .comprador .nome { font-weight: 800; font-size: 15px; }
+  .comprador .valor { font-weight: 800; color: var(--gold-2); }
+  .comprador .detalhe { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 4px; }
+  .comprador .numeros { color: var(--text); font-weight: 700; }
+  .selo {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 999px; vertical-align: 2px;
+  }
+  .selo.paga { background: rgba(34,197,94,.16); color: var(--green); }
+  .selo.aguardando { background: rgba(245,158,11,.16); color: var(--orange); }
+  .vazio { color: var(--muted); text-align: center; padding: 28px 0; font-size: 14px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translate(-50%, 20px);
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 40;
+    max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="badge">🔐 Área do organizador</div>
+    <h1 id="titulo">Admin — Rifa</h1>
+    <p class="sub">Acompanhe as vendas em tempo real. Pagamentos Pix confirmados
+    entram sozinhos; use os ajustes manuais só para vendas presenciais.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="stats">
+    <div class="stat pago">
+      <div class="label">Pagos</div>
+      <div class="value" id="statPagos">—</div>
+      <div class="extra" id="statPct">—</div>
+    </div>
+    <div class="stat reservado">
+      <div class="label">Reservados</div>
+      <div class="value" id="statReservados">—</div>
+      <div class="extra">aguardando Pix</div>
+    </div>
+    <div class="stat">
+      <div class="label">Livres</div>
+      <div class="value" id="statLivres">—</div>
+      <div class="extra" id="statTotal">—</div>
+    </div>
+    <div class="stat arrecadado">
+      <div class="label">Arrecadado</div>
+      <div class="value" id="statArrecadado">—</div>
+      <div class="extra">só pagamentos confirmados</div>
+    </div>
+  </div>
+
+  <section class="caixa">
+    <h2>🔑 Token do organizador</h2>
+    <p>Cole o token de administrador (o mesmo configurado no servidor como
+    ADMIN_TOKEN). Ele fica salvo só neste aparelho.</p>
+    <div class="linha">
+      <input id="tokenInput" type="password" placeholder="Token de administrador" autocomplete="off">
+      <button class="btn btn-gold" id="btnSalvarToken">Guardar e carregar</button>
+    </div>
+    <div class="ok" id="tokenOk">✅ Token guardado neste aparelho.</div>
+  </section>
+
+  <section class="caixa">
+    <h2>🛠️ Ajuste manual de números</h2>
+    <p>Para venda presencial/em dinheiro: marque como pago. Para desfazer uma
+    venda ou cancelar uma reserva: libere o número. Separe vários por vírgula
+    (ex.: 7, 42, 108).</p>
+    <div class="linha">
+      <input id="numerosManual" type="text" inputmode="numeric" placeholder="Números (ex.: 7, 42)">
+      <input id="nomeManual" type="text" placeholder="Nome do comprador (opcional)">
+    </div>
+    <div class="linha" style="margin-top: 8px;">
+      <button class="btn btn-verde" id="btnMarcarPago">Marcar como pago</button>
+      <button class="btn btn-vermelho" id="btnLiberar">Liberar número</button>
+      <button class="btn" id="btnAtualizar">↻ Atualizar lista</button>
+    </div>
+  </section>
+
+  <h2 style="font-size: 17px; margin: 22px 0 4px;">Compradores</h2>
+  <div class="compradores" id="compradores">
+    <div class="vazio">Informe o token para carregar a lista.</div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ==========================================================
+  //  CONFIGURAÇÃO — ajuste para cada cliente/rifa
+  // ==========================================================
+  const API_BASE = "https://rifa-premium-api.datacode-cn.workers.dev"; // URL do worker (wrangler dev / deploy)
+  const SLUG = "rifa-final-de-ano";              // slug da rifa cadastrada no banco
+  // ==========================================================
+
+  const fmt = (centavos) =>
+    (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const pad = (n) => String(n).padStart(3, "0");
+  const escapar = (texto) =>
+    String(texto).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function token() {
+    return localStorage.getItem("rifa_premium_token") || "";
+  }
+
+  async function api(caminho, opcoes = {}) {
+    const resposta = await fetch(API_BASE + caminho, {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token(),
+      },
+      ...opcoes,
+    });
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) throw new Error(dados.erro || "Erro de comunicação.");
+    return dados;
+  }
+
+  async function carregar() {
+    if (!token()) return;
+    try {
+      const dados = await api(
+        "/api/admin/rifas/" + encodeURIComponent(SLUG) + "/compradores"
+      );
+      document.getElementById("titulo").textContent = "Admin — " + dados.titulo;
+      document.title = "Admin — " + dados.titulo;
+
+      const t = dados.totais;
+      document.getElementById("statPagos").textContent = t.pagos;
+      document.getElementById("statReservados").textContent = t.reservados;
+      document.getElementById("statLivres").textContent = t.livres;
+      document.getElementById("statArrecadado").textContent = fmt(t.arrecadadoCentavos);
+      const pct = dados.totalNumeros
+        ? Math.round(((t.pagos + t.reservados) / dados.totalNumeros) * 100)
+        : 0;
+      document.getElementById("statPct").textContent = pct + "% vendido/reservado";
+      document.getElementById("statTotal").textContent = "de " + dados.totalNumeros + " números";
+
+      const lista = document.getElementById("compradores");
+      if (!dados.compradores.length) {
+        lista.innerHTML = '<div class="vazio">Nenhuma reserva ainda.</div>';
+        return;
+      }
+      lista.innerHTML = dados.compradores.map((c) => {
+        const selo = c.status === "paga"
+          ? '<span class="selo paga">Pago</span>'
+          : '<span class="selo aguardando">Aguardando Pix</span>';
+        const quando = c.status === "paga" && c.pagoEm
+          ? "Pago em " + new Date(c.pagoEm).toLocaleString("pt-BR")
+          : "Reserva expira às " + new Date(c.expiraEm).toLocaleTimeString("pt-BR",
+              { hour: "2-digit", minute: "2-digit" });
+        const whats = c.whatsapp
+          ? ' · <a href="https://wa.me/55' + escapar(c.whatsapp) +
+            '" target="_blank" rel="noopener" style="color: var(--green);">WhatsApp</a>'
+          : "";
+        return (
+          '<div class="comprador">' +
+            '<div class="topo">' +
+              '<span class="nome">' + escapar(c.nome) + " " + selo + "</span>" +
+              '<span class="valor">' + fmt(c.valorCentavos) + "</span>" +
+            "</div>" +
+            '<div class="detalhe">Números: <span class="numeros">' +
+              c.numeros.map(pad).join(", ") + "</span><br>" +
+              escapar(c.whatsapp || "sem WhatsApp") + whats + " · " + quando +
+            "</div>" +
+          "</div>"
+        );
+      }).join("");
+    } catch (e) {
+      toast(e.message === "Não autorizado."
+        ? "Token inválido. Confira e tente de novo."
+        : e.message);
+    }
+  }
+
+  // ---------- Token ----------
+  const tokenInput = document.getElementById("tokenInput");
+  if (token()) {
+    tokenInput.value = token();
+    document.getElementById("tokenOk").style.display = "block";
+  }
+  document.getElementById("btnSalvarToken").addEventListener("click", () => {
+    const valor = tokenInput.value.trim();
+    if (!valor) { toast("Cole o token primeiro."); return; }
+    localStorage.setItem("rifa_premium_token", valor);
+    document.getElementById("tokenOk").style.display = "block";
+    toast("Token guardado ✅");
+    carregar();
+  });
+
+  // ---------- Ajustes manuais ----------
+  function lerNumeros() {
+    const numeros = document.getElementById("numerosManual").value
+      .split(/[^0-9]+/)
+      .filter(Boolean)
+      .map(Number);
+    if (!numeros.length) {
+      toast("Informe pelo menos um número.");
+      return null;
+    }
+    return numeros;
+  }
+
+  async function ajusteManual(rota, extras, mensagem) {
+    const numeros = lerNumeros();
+    if (!numeros) return;
+    try {
+      await api(rota, {
+        method: "POST",
+        body: JSON.stringify({ slug: SLUG, numeros, ...extras }),
+      });
+      toast(mensagem);
+      document.getElementById("numerosManual").value = "";
+      carregar();
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  document.getElementById("btnMarcarPago").addEventListener("click", () =>
+    ajusteManual(
+      "/api/admin/numeros/marcar-pago",
+      { nome: document.getElementById("nomeManual").value.trim() },
+      "Números marcados como pagos ✅"
+    )
+  );
+  document.getElementById("btnLiberar").addEventListener("click", () =>
+    ajusteManual("/api/admin/numeros/liberar", {}, "Números liberados ✅")
+  );
+  document.getElementById("btnAtualizar").addEventListener("click", carregar);
+
+  let toastTimer;
+  function toast(texto) {
+    const t = document.getElementById("toast");
+    t.textContent = texto;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+
+  // ---------- Início ----------
+  carregar();
+  setInterval(carregar, 30000); // painel sempre atualizado
+</script>
+</body>
+</html>
