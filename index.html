@@ -661,12 +661,20 @@
     document.getElementById("pagamentoSub").innerHTML =
       "Números <strong>" + reservaAtual.numeros.map(pad).join(", ") + "</strong> reservados para você.<br>" +
       "Pague <strong>" + fmt(reservaAtual.valorCentavos) + "</strong> com o Pix abaixo — a confirmação é automática.";
-    document.getElementById("pixCopiaCola").textContent = reservaAtual.pixCopiaCola;
+    const ehCheckout = !!reservaAtual.checkoutUrl;
+    document.getElementById("pixCopiaCola").textContent =
+      ehCheckout ? "" : reservaAtual.pixCopiaCola;
+    document.getElementById("pixCopiaCola").style.display = ehCheckout ? "none" : "";
+    const btnCopiar = document.getElementById("btnCopiarPix");
+    btnCopiar.textContent = ehCheckout
+      ? "Pagar agora (Pix ou cartão)"
+      : "Copiar Pix copia e cola";
     document.getElementById("statusPagamento").textContent = "Aguardando pagamento…";
 
     const qrEl = document.getElementById("pixQr");
     qrEl.innerHTML = "";
-    if (window.QRCode) {
+    qrEl.style.display = ehCheckout ? "none" : "";
+    if (!ehCheckout && window.QRCode) {
       new QRCode(qrEl, {
         text: reservaAtual.pixCopiaCola,
         width: 192, height: 192,
@@ -747,6 +755,10 @@
   document.getElementById("btnCopiarPix").addEventListener("click", async () => {
     if (!reservaAtual) return;
     try {
+      if (reservaAtual.checkoutUrl) {
+        window.open(reservaAtual.checkoutUrl, "_blank");
+        return;
+      }
       await navigator.clipboard.writeText(reservaAtual.pixCopiaCola);
       toast("Pix copia e cola copiado! ✅");
     } catch {
