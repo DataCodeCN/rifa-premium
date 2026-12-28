@@ -98,6 +98,7 @@
     <h1 id="titulo">Admin — Rifa</h1>
     <p class="sub">Acompanhe as vendas em tempo real. Pagamentos Pix confirmados
     entram sozinhos; use os ajustes manuais só para vendas presenciais.</p>
+    <p class="sub" id="configRifa"></p>
   </div>
 </header>
 
@@ -170,7 +171,9 @@
 
   const fmt = (centavos) =>
     (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const pad = (n) => String(n).padStart(3, "0");
+  let totalNumerosRifa = 0;
+  const pad = (n) =>
+    String(n).padStart(Math.max(3, String(totalNumerosRifa).length), "0");
   const escapar = (texto) =>
     String(texto).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -200,6 +203,13 @@
       );
       document.getElementById("titulo").textContent = "Admin — " + dados.titulo;
       document.title = "Admin — " + dados.titulo;
+      totalNumerosRifa = dados.totalNumeros;
+      document.getElementById("configRifa").textContent =
+        dados.totalNumeros.toLocaleString("pt-BR") + " cotas a " +
+        fmt(dados.precoCentavos) +
+        (dados.compraMinimaCentavos > 0
+          ? " · compra mínima de " + fmt(dados.compraMinimaCentavos)
+          : " · sem compra mínima");
 
       const t = dados.totais;
       document.getElementById("statPagos").textContent = t.pagos;
@@ -210,7 +220,8 @@
         ? Math.round(((t.pagos + t.reservados) / dados.totalNumeros) * 100)
         : 0;
       document.getElementById("statPct").textContent = pct + "% vendido/reservado";
-      document.getElementById("statTotal").textContent = "de " + dados.totalNumeros + " números";
+      document.getElementById("statTotal").textContent =
+        "de " + dados.totalNumeros.toLocaleString("pt-BR") + " cotas";
 
       const lista = document.getElementById("compradores");
       if (!dados.compradores.length) {

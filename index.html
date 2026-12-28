@@ -155,7 +155,14 @@
   }
   .cart.show { transform: translateY(0); }
   .cart .wrap { padding-top: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .compra-minima {
+    margin: 14px auto 0; max-width: 560px; font-size: 14px; font-weight: 700;
+    color: var(--gold-2); background: rgba(245,184,61,.1);
+    border: 1px solid rgba(245,184,61,.4); border-radius: 999px; padding: 7px 14px;
+    display: none;
+  }
   .cart-nums { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+  .cart-aviso { font-size: 13px; font-weight: 700; color: var(--orange); margin-bottom: 10px; display: none; }
   .cart-nums strong { color: var(--gold-2); }
   .cart-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
   .cart-form input {
@@ -244,6 +251,7 @@
         <div class="value" id="totalNumeros">—</div>
       </div>
     </div>
+    <div class="compra-minima" id="compraMinima"></div>
     <div class="progress-box">
       <div class="progress-top">
         <span><strong id="vendidos">0</strong> vendidos/reservados</span>
@@ -292,6 +300,7 @@
 <div class="cart" id="cart">
   <div class="wrap">
     <div class="cart-nums" id="cartNums"></div>
+    <div class="cart-aviso" id="cartAviso"></div>
     <div class="cart-form">
       <input id="nome" type="text" placeholder="Seu nome" autocomplete="name">
       <input id="whatsapp" type="tel" inputmode="tel" placeholder="Seu WhatsApp (com DDD)" autocomplete="tel">
@@ -345,7 +354,13 @@
 
   const fmt = (centavos) =>
     (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const pad = (n) => String(n).padStart(3, "0");
+  const pad = (n) =>
+    String(n).padStart(Math.max(3, String(rifa ? rifa.totalNumeros : 0).length), "0");
+  // Quantas cotas são necessárias para atingir a compra mínima.
+  const cotasMinimas = () =>
+    rifa && rifa.compraMinimaCentavos > 0
+      ? Math.ceil(rifa.compraMinimaCentavos / rifa.precoCentavos)
+      : 0;
 
   let rifa = null;                 // dados vindos da API
   let reservados = new Set();
@@ -384,30 +399,16 @@
   }
 
   function montarGrade() {
-    grid.innerHTML = "";
-    botoes.clear();
-    const frag = document.createDocumentFragment();
-    for (let n = 1; n <= rifa.totalNumeros; n++) {
-      const b = document.createElement("button");
-      b.textContent = pad(n);
-      b.dataset.numero = n;
-      aoTocar(b, () => alternar(n));
-      botoes.set(n, b);
-      frag.appendChild(b);
-    }
-    grid.appendChild(frag);
-    pintarTodos();
+    atualizarProgresso();
     renderizar();
   }
 
   function pintar(n) {
     const b = botoes.get(n);
     if (!b) return;
-    const oculto = b.classList.contains("oculto");
     b.className =
       "num " + estado(n) +
-      (selecionados.has(n) && estado(n) === "livre" ? " selecionado" : "") +
-      (oculto ? " oculto" : "");
+      (selecionados.has(n) && estado(n) === "livre" ? " selecionado" : "");
   }
 
   function pintarTodos() {
@@ -443,13 +444,35 @@
     const lista = numerosVisiveis();
     if (paginaAtual > totalPaginas()) paginaAtual = totalPaginas();
     const inicio = (paginaAtual - 1) * POR_PAGINA;
-    const daPagina = new Set(lista.slice(inicio, inicio + POR_PAGINA));
-    botoes.forEach((b, n) => b.classList.toggle("oculto", !daPagina.has(n)));
+    // Só os botões da página atual vão para a tela: com milhares de
+    // cotas, criar todos de uma vez trava o celular.
+    grid.innerHTML = "";
+    botoes.clear();
+    const frag = document.createDocumentFragment();
+    for (const n of lista.slice(inicio, inicio + POR_PAGINA)) {
+      const b = document.createElement("button");
+      b.textContent = pad(n);
+      b.dataset.numero = n;
+      aoTocar(b, () => alternar(n));
+      botoes.set(n, b);
+      frag.appendChild(b);
+    }
+    grid.appendChild(frag);
+    botoes.forEach((_, n) => pintar(n));
     const tp = totalPaginas();
     const html = [];
     html.push('<button data-pag="anterior"' + (paginaAtual === 1 ? " disabled" : "") + ">‹</button>");
-    for (let p = 1; p <= tp; p++) {
+    // Janela de páginas (1 … atual-2..atual+2 … última): com 72 páginas,
+    // mostrar todos os botões quebraria o layout.
+    const janela = new Set([1, tp]);
+    for (let p = paginaAtual - 2; p <= paginaAtual + 2; p++) {
+      if (p >= 1 && p <= tp) janela.add(p);
+    }
+    let anterior = 0;
+    for (const p of [...janela].sort((a, b) => a - b)) {
+      if (anterior && p - anterior > 1) html.push('<span class="faixa" style="width:auto">…</span>');
       html.push('<button data-pag="' + p + '"' + (p === paginaAtual ? ' class="atual"' : "") + ">" + p + "</button>");
+      anterior = p;
     }
     html.push('<button data-pag="proxima"' + (paginaAtual === tp ? " disabled" : "") + ">›</button>");
     if (lista.length) {
@@ -521,17 +544,26 @@
       if (estado(n) === "livre" && !selecionados.has(n)) livres.push(n);
     }
     if (!livres.length) { toast("Não há mais números livres. 🎉"); return; }
-    const sorteado = livres[Math.floor(Math.random() * livres.length)];
+    // Escolhe de uma vez as cotas que faltam para a compra mínima.
+    const faltam = Math.max(1, cotasMinimas() - selecionados.size);
+    const escolhidos = [];
+    for (let i = 0; i < faltam && livres.length; i++) {
+      escolhidos.push(livres.splice(Math.floor(Math.random() * livres.length), 1)[0]);
+    }
+    const sorteado = escolhidos[0];
     if (filtroAtual !== "todos" && filtroAtual !== "livre") {
       filtroAtual = "todos";
       document.querySelectorAll(".chip").forEach((c) =>
         c.classList.toggle("active", c.dataset.filtro === "todos"));
     }
+    escolhidos.forEach((n) => selecionados.add(n));
     paginaAtual = paginaDoNumero(sorteado);
     renderizar();
-    alternar(sorteado);
-    botoes.get(sorteado).scrollIntoView({ behavior: "smooth", block: "center" });
-    toast("🎲 Número da sorte: " + pad(sorteado));
+    atualizarCarrinho();
+    botoes.get(sorteado)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    toast(escolhidos.length === 1
+      ? "🎲 Número da sorte: " + pad(sorteado)
+      : "🎲 " + escolhidos.length + " números da sorte escolhidos para você!");
   });
 
   // ---------- Seleção e carrinho ----------
@@ -552,8 +584,22 @@
       ? lista.length + (lista.length === 1 ? " número selecionado: " : " números selecionados: ") +
         "<strong>" + lista.map(pad).join(", ") + "</strong>"
       : "";
-    document.getElementById("cartTotal").textContent =
-      fmt(lista.length * (rifa ? rifa.precoCentavos : 0));
+    const total = lista.length * (rifa ? rifa.precoCentavos : 0);
+    document.getElementById("cartTotal").textContent = fmt(total);
+    const minimo = rifa ? rifa.compraMinimaCentavos || 0 : 0;
+    const aviso = document.getElementById("cartAviso");
+    const btn = document.getElementById("btnReservar");
+    if (minimo > 0 && lista.length > 0 && total < minimo) {
+      const faltam = Math.ceil((minimo - total) / rifa.precoCentavos);
+      aviso.textContent =
+        "Compra mínima de " + fmt(minimo) + " — faltam " + faltam +
+        (faltam === 1 ? " cota" : " cotas") + " para continuar.";
+      aviso.style.display = "block";
+      btn.disabled = true;
+    } else {
+      aviso.style.display = "none";
+      btn.disabled = false;
+    }
   }
 
   document.getElementById("btnLimpar").addEventListener("click", () => {
@@ -604,7 +650,18 @@
       document.getElementById("premio").textContent = "🏆 " + rifa.premio;
       document.getElementById("preco").textContent = fmt(rifa.precoCentavos);
       document.getElementById("dataSorteio").textContent = rifa.dataSorteio || "—";
-      document.getElementById("totalNumeros").textContent = rifa.totalNumeros;
+      document.getElementById("totalNumeros").textContent =
+        rifa.totalNumeros.toLocaleString("pt-BR");
+      const faixaMinimo = document.getElementById("compraMinima");
+      if (rifa.compraMinimaCentavos > 0) {
+        faixaMinimo.textContent =
+          "Compra mínima: " + fmt(rifa.compraMinimaCentavos) +
+          " (" + cotasMinimas() + " cotas)";
+        faixaMinimo.style.display = "inline-block";
+      } else {
+        faixaMinimo.style.display = "none";
+      }
+      atualizarCarrinho();
 
       if (primeiraVez || totalAnterior !== rifa.totalNumeros) montarGrade();
       else { pintarTodos(); renderizar(); }
@@ -649,8 +706,8 @@
       toast(e.message);
       await carregarRifa(); // atualiza a grade (ex.: número que alguém pegou)
     } finally {
-      btn.disabled = false;
       btn.textContent = "Reservar e pagar";
+      atualizarCarrinho();
     }
   });
 
